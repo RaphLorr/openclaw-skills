@@ -28,9 +28,11 @@ managed plan execution, partial outcomes, retries and cancellation.
   from the contact map or ask. Never construct emails from name patterns.
 - Resolve a room's numeric ID with room tools and the booker's actual WeCom
   userid with confirmed identity data; an email or display name is not a userid.
-- Ask once if recipients, an external address, the physical room, or the meeting
-  period is ambiguous. Reuse explicit authorization and confirmed patterns;
-  do not reconfirm each automatic reservation in an already-authorized series.
+- Ask when required details are missing or an available option changes the
+  agreed time, attendees, or room constraints. Reuse confirmed details. A reply
+  like “可以”, “就这样”, or “go” to a proposed plan authorizes all the steps
+  proposed for that plan, including room booking and the invitation. Execute
+  those steps in the same turn.
 
 ## Workflow selection
 
@@ -38,7 +40,9 @@ managed plan execution, partial outcomes, retries and cancellation.
 |---|---|
 | Single calendar invitation, no physical room | `send_schedule_email`, omit `repeat` |
 | Weekly recurring invitation, no physical room | `send_schedule_email` with native `repeat`; one invitation for the whole series, no managed plan or worker |
-| Invitation plus physical room, single or weekly | `create_managed_meeting`; sends the invitation once and manages room booking separately |
+| Invitation plus a room for a single meeting or a series on the same weekday each week | `create_managed_meeting`; sends one invitation and manages room bookings separately |
+| Several specified dates in the same Monday–Sunday week, same time and room, all within the booking window | Book each date with `book_meeting_room`, then send one bounded `send_schedule_email` series using the selected weekdays |
+| Single invitation with an approved mid-meeting room change | Book each segment with `book_meeting_room`, then send one `send_schedule_email` covering the full meeting |
 | Standalone single room booking without invitations | `book_meeting_room` after checking availability; preserve `booking_id` |
 | Single Tencent Meeting invitation | `send_meeting_email` with confirmed `meeting_admin_userid` |
 
@@ -57,13 +61,45 @@ an acceptable supported alternative or client-side creation.
   silently choose “a few months” or an unbounded series when the end is unclear.
 - A required physical room comes from the user's request or confirmed in-office
   context, not merely from the fact that coworkers are attending.
-- `location` is only text. It never reserves a room. Check candidate rooms before
-  choosing one; use the managed workflow for invitations requiring a room.
+- `location` is the text shown in the invitation. Reserve rooms through the
+  booking tools. Use the workflow table to choose the booking method.
 - Never additionally call `send_schedule_email` or `book_meeting_room` for a
   managed series. That duplicates invites/reservations. Never keep a manual
   month-long loop or rely on chat memory for later room bookings.
 - If the managed worker is unavailable, report the failure. Do not switch to
   separate invitation emails or claim future rooms will be booked automatically.
+
+## Several meeting dates in the same week
+
+- When the user requests both rooms and an invitation, check the requested
+  dates and confirm the same room is available for all of them. If the dates,
+  attendees, and room requirements are resolved, execute both parts in the same
+  turn. Book each required date with `book_meeting_room` and keep each booking ID.
+- After confirming all bookings, send one `send_schedule_email` using the first
+  occurrence, `repeat_type=1`, `repeat_interval=1`, the exact ISO weekdays in
+  `repeat_day_of_week`, and `repeat_until` at the end of the last requested local
+  day. For Tuesday through Friday, use `[2, 3, 4, 5]`. Verify the generated dates
+  match the request. This covers the selected dates using the weekly API rule.
+- If a booking is missing, hold the invitation unless the user explicitly asks
+  to send it first. Report confirmed and unresolved dates. In follow-ups verify
+  existing bookings and invitation status before retrying either operation.
+
+## One meeting with a room change
+
+- Once the user confirms the switch plan, recheck availability and reserve each
+  approved room for its own segment. Keep each `booking_id`. The room API rounds
+  to 30-minute slots, so check that the actual slots cover the promised times.
+- After every segment is confirmed, send one invitation for the full meeting.
+  Put the confirmed room and time for each segment in the invitation. A
+  one-off room switch uses the standalone booking tools and a single invite.
+- If a segment becomes unavailable, try an alternative already authorized by
+  the user. If the plan cannot be completed, report the exact failed and booked
+  segments and ask only about the remaining decision. Check an unknown booking
+  result before retrying to avoid duplicate reservations. Hold the invitation
+  while any required room is unresolved, unless the user specifically wants
+  the invitation sent before rooms are confirmed.
+- If the invitation was already sent, complete missing authorized bookings and
+  report the actual locations. A room follow-up does not trigger a second invite.
 
 ## Results, changes and durable context
 
