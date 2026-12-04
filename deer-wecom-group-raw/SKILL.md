@@ -1,6 +1,6 @@
 ---
 name: deer-wecom-group-raw
-description: 导出 DEER 客户群 CSV，含当前群主 userid、群名、外部联系人数、本企业内部人数及群总人数，并保留可复核的群 ID、建群时间和采集时间。
+description: 导出 DEER 客户群汇总和外部成员明细两份 CSV。通过企业微信的 external_user_id 查询客户昵称和应用可见的跟进员工，可用员工主数据识别 FA。
 ---
 
 # 导出 DEER 客户群原始数据
@@ -12,7 +12,10 @@ description: 导出 DEER 客户群 CSV，含当前群主 userid、群名、外�
 python3 scripts/export_groups.py --chat-id '<当前会话ID>' --env '<环境>' --output '<新输出目录>'
 ```
 
-可重复传入 `--owner USERID` 缩小范围；不传则列出当前应用可见客户群。脚本只通过已安装的 wecom.py 调用客户群列表和详情。列表分页，去重后每群查一次详情，不查通讯录、客户详情或聊天。
-3. 检查退出状态和 summary.json：退出码 2 表示结果不完整或有异常，不能报告为全量。只在已授权范围内交付 CSV；异常记录也按群 ID 写入摘要。当前群主不是原始建群人。群成员 type=1 为本企业内部，type=2 为外部联系人（不区分个人微信和其他企业企微）。未知分类时两类人数留空。
+可重复传入 `--owner USERID` 缩小范围，不传则列出当前应用可见客户群。有同环境的 DEER 员工主数据时，可加 `--employees-csv <文件>`，按 `wecom_userid` 匹配 `role=FA` 和员工姓名。脚本通过已安装的 `wecom.py` 读取客户群列表及详情，再对去重后的外部成员 ID 调用客户详情。两种查询在同一已绑定会话和环境中执行。
+3. 检查退出状态和 `summary.json`。退出码 2 表示存在异常或结果不完整，交付时注明影响。只在已授权范围内交付 CSV。当前群主是采集时的群主。群成员 `type=1` 为本企业内部，`type=2` 为外部联系人。未知分类时两类人数留空。
 
-CSV 中用 `chat_id` 区分同名群，跨次导出时在同一企业内按此字段核对。`created_at` 来自企微群详情的 `create_time`；缺失或无效时留空并记入摘要。`collected_at` 是读取该群详情的时间。两列均使用带 +08:00 的 ISO 8601 格式。
+用 `chat_id` 关联两份 CSV：
+
+- `groups.csv` 保留一群一行的现有字段。建群时间和采集时间均使用带 +08:00 的 ISO 8601 格式。
+- `group_external_members.csv` 一群一位外部成员一行，含 `external_user_id`、微信昵称、可见跟进员工 ID、查找状态、FA ID 和 FA 姓名。客户详情查不到时保留群成员记录，使用群详情已返回的成员姓名（如有）。`lookup_status` 为 `ok`、`partial` 或 `unavailable`。跟进员工限于当前应用可见的关系。需要核查历史添加关系时，后续可由同环境的 DEER 数据按 `external_user_id` 补充。
