@@ -1,0 +1,66 @@
+{
+  "contact-way.list": {
+    "script": "contact_way.py",
+    "handler": "production_list",
+    "reads": [
+      "POST /cgi-bin/externalcontact/list_contact_way",
+      "POST /cgi-bin/externalcontact/get_contact_way"
+    ],
+    "writes": []
+  },
+  "contact-way.get": {
+    "script": "contact_way.py",
+    "handler": "production_get",
+    "reads": [
+      "POST /cgi-bin/externalcontact/get_contact_way"
+    ],
+    "writes": []
+  },
+  "contact-way.replace": {
+    "script": "contact_way.py",
+    "handler": "production_replace",
+    "reads": [
+      "POST /cgi-bin/externalcontact/get_contact_way"
+    ],
+    "writes": [
+      "POST /cgi-bin/externalcontact/update_contact_way"
+    ]
+  },
+  "contact-way.create": {
+    "script": "contact_delivery.py",
+    "handler": "create",
+    "context": true,
+    "reads": [
+      "POST /cgi-bin/externalcontact/get_contact_way"
+    ],
+    "shared_reads": [
+      "GET /cgi-bin/user/get",
+      "GET /cgi-bin/department/get"
+    ],
+    "writes": [
+      "POST /cgi-bin/externalcontact/add_contact_way"
+    ]
+  },
+  "contact-way.find": {
+    "script": "contact_delivery.py",
+    "handler": "find",
+    "context": true,
+    "reads": [],
+    "shared_reads": [],
+    "writes": []
+  },
+  "contact-way.resend": {
+    "script": "contact_delivery.py",
+    "handler": "resend",
+    "context": true,
+    "reads": [
+      "POST /cgi-bin/externalcontact/get_contact_way"
+    ],
+    "shared_reads": [
+      "GET /cgi-bin/user/get",
+      "GET /cgi-bin/department/get"
+    ],
+    "writes": []
+  }
+
+}

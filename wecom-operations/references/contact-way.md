@@ -1,5 +1,33 @@
 # 「联系我」维护
 
+## 创建、查找和补发
+
+创建前必须取得用户对本次环境的明确选择。环境不清楚时先问，已说明时直接沿用。按指定环境唯一解析接待部门或员工。用户说“scene 值 abc”时，把 `abc` 原样用作渠道 `state`。未提供渠道时留空。
+
+| 操作 | 输入 |
+| --- | --- |
+| `contact-way.create` | `environment`（test/prod）、`requestId`（本次原始微信请求的稳定消息编号，重试沿用）、`departments`（整数部门 ID 列表）或 `users`（员工 ID 列表），可选 `state`、`skipVerify`（默认 true） |
+| `contact-way.find` | `environment`，可按 `state`、`since`、`through`（北京时间日期）、`audience`（创建时的部门或员工名）过滤本群台账 |
+| `contact-way.resend` | `environment`、本群台账中的 `configId` |
+
+生产走插件运营工具。创建时展示项目、环境、接待范围、渠道和验证方式，由预览人在群里确认。测试环境在用户已明确要求创建时，直接运行 `python3 scripts/contact_delivery.py --env test --chat-id <当前群ID> create --inputs '<JSON>'`。查找和补发使用同一脚本的 `find` 和 `resend`。生产不得从测试脚本调用。
+
+创建成功后脚本先持久登记 config_id，再读回配置、发送 ZIP 文件附件。包内仅含原图与《二维码信息.txt》。以脚本的交付结果答复，避免再次发附件。找到多个同渠道码时，列出日期和接待范围让用户指定。创建或交付结果不明时先查台账和企微清单，使用原 config_id 补发，不重复创建。
+
+## 生产环境
+
+明确要求生产时使用 `wechat_wecom_operations`，按下表传入 `operation` 和 `inputs`。
+
+| operation | inputs | 用途 |
+| --- | --- | --- |
+| `contact-way.list` | `since`、`through`（YYYY-MM-DD） | 按创建日期查清单 |
+| `contact-way.get` | `configId` | 查详情 |
+| `contact-way.replace` | `configId`、`users`（完整员工 ID 列表） | 预览换人 |
+
+换人时先解析员工身份，再向用户展示目标码、渠道、原名单、新名单及完整确认指令。发起人在当前群发送「确认变更 确认码」后，插件调用同一业务操作执行并核对结果。
+
+## 测试环境
+
 在技能根目录执行 `python3 scripts/contact_way.py --chat-id <当前群ID>`，后接以下操作。调用由已安装的 `wecom-api` 脚本完成。
 
 - `list --since YYYY-MM-DD --through YYYY-MM-DD`：按北京时间的创建日期（含首尾日）分页查应用可见配置，列出二维码、渠道和接待范围。部门配置单独展示；部分详情失败时报告缺口。

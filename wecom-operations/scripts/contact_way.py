@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 TZ = timezone(timedelta(hours=8))
 
@@ -105,6 +106,34 @@ def replace(args, call):
             "after": public(after), "unexpected_changes": changed}
 
 
+def production_contact(call):
+    def post(endpoint, body, write=False):
+        return call("POST", "/cgi-bin/externalcontact/" + endpoint, body=body)
+    return post
+
+
+def production_list(call, group, env, inputs, token):
+    return inventory(production_contact(call), date.fromisoformat(inputs["since"]), date.fromisoformat(inputs["through"]))
+
+
+def production_get(call, group, env, inputs, token):
+    return public(get(production_contact(call), inputs["configId"]))
+
+
+def production_replace(call, group, env, inputs, token):
+    users = inputs["users"]
+    if not isinstance(users, list) or not users or not all(isinstance(user, str) for user in users):
+        raise ValueError("expected a nonempty list of employee IDs")
+    args = SimpleNamespace(config_id=inputs["configId"], user=users, chat_id=group, env=env, apply=token)
+    result = replace(args, production_contact(call))
+    if token is not None:
+        result["message"] = {
+            "verified": "生产二维码接待名单已更新，已读回核对。",
+            "unchanged_no_write": "生产接待名单已经一致，无需变更。",
+        }.get(result["status"], "未能核实变更结果，请先查询该二维码的当前名单。")
+    return result
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--chat-id", required=True)
@@ -120,7 +149,7 @@ def main():
     update.add_argument("--apply")
     a = p.parse_args()
     if a.env == "prod":
-        p.error("生产运营权限入口尚未接入；当前命令行仅支持测试环境")
+        p.error("生产操作请使用当前微信群的企微运营工具；此命令仅支持测试环境")
     if not re.fullmatch(r"(?:(?:openclaw-weixin|wechat):group:)?[0-9]+@chatroom", a.chat_id):
         p.error("请使用当前项目微信群的群 ID")
     def call(endpoint, body, write=False):

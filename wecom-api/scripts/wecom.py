@@ -18,6 +18,8 @@ import fcntl
 import http.client
 import json
 import os
+import posixpath
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -718,11 +720,29 @@ def api_call(corpid, agentid, method, path, params=None, payload=None,
 
 # ---------------------------------------------------------------- 子命令
 
+def operations_owns_path(path):
+    skill = Path(__file__).resolve().parents[2] / "wecom-operations"
+    if not skill.exists():
+        return False
+    try:
+        catalog = json.loads((skill / "operations.json").read_text())
+        return any(endpoint.split(" ", 1)[1] == path for spec in catalog.values()
+                   for endpoint in spec["reads"] + spec["writes"])
+    except (OSError, ValueError, KeyError, AttributeError, TypeError, IndexError):
+        raise WecomError("无法读取企微运营操作清单，请检查 Skill 安装。") from None
+
+
 def cmd_call(args):
     project, resolution = find_project(
         read_json(CONTEXT_MAP, "项目上下文"), args.project, args.chat_id, args.unbound
     )
     env_name, corpid, agentid, label, egress = resolve_env(project, args.env)
+
+    prod = (project["wecom"]["environments"].get("prod") or {})
+    same_prod_app = (corpid, agentid) == (str(prod.get("corpid", "")).strip(), str(prod.get("agentid", "")).strip())
+    path = posixpath.normpath("/" + urllib.parse.unquote(args.path.split("?", 1)[0]).strip("/"))
+    if same_prod_app and operations_owns_path(path):
+        raise WecomError("请在项目微信群通过企微运营工具执行此生产操作。")
 
     params = {}
     for item in args.param or []:
