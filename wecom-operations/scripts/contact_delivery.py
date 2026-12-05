@@ -119,10 +119,13 @@ def create(call, group, env, inputs, token, *, context):
         or not all(type(x) is int and x > 0 for x in parties)):
         raise ValueError("请提供已解析的员工列表或部门列表")
     users, parties = sorted(set(users)), sorted(set(parties))
-    state, verify = inputs.get("state", ""), inputs.get("skipVerify", True)
+    verification = inputs.get("verification", "skip")
+    if verification not in ("skip", "required") or inputs.get("skipVerify", True) is not True:
+        return {"status": "invalid_verification", "message": "二维码未创建。请确认本次要求：未指定好友验证时省略验证参数；明确要求需要验证时使用 verification=required。"}
+    state, verify = inputs.get("state", ""), verification == "skip"
     request = inputs.get("requestId")
     if (not isinstance(state,str) or len(state)>30 or any(ord(c)<32 for c in state)
-        or type(verify) is not bool or not isinstance(request,str) or not request.strip() or len(request)>200):
+        or not isinstance(request,str) or not request.strip() or len(request)>200):
         raise ValueError("渠道、验证设置或原始请求编号无效")
     names = audience(call, users, parties)
     body = {"scene":2, "type":1 if len(users)==1 else 2, "state":state, "skip_verify":verify}

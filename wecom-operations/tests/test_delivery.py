@@ -78,4 +78,16 @@ class DeliveryTest(unittest.TestCase):
         result = d.create(self.call,"1@chatroom","test",inputs,None,context=self.ctx)
         self.assertEqual(result["configId"],"cfg")
         self.assertEqual(self.count,1)
+        self.assertIs(self.config["skip_verify"], True)
         self.assertTrue(Path(result["attachmentPath"]).is_file())
+
+    def test_stale_boolean_is_rejected_before_creation(self):
+        inputs = dict(self.inputs, environment="test", skipVerify=False)
+        result = d.create(self.call, "1@chatroom", "test", inputs, None, context=self.ctx)
+        self.assertEqual(result["status"], "invalid_verification")
+        self.assertEqual(self.count, 0)
+        del inputs["skipVerify"]
+        inputs["verification"] = "required"
+        result = d.create(self.call, "1@chatroom", "test", inputs, None, context=self.ctx)
+        self.assertEqual(result["configId"], "cfg")
+        self.assertIs(self.config["skip_verify"], False)

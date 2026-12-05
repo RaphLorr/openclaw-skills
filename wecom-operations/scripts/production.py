@@ -58,7 +58,7 @@ def _dispatch(group, phase, request, environment):
         kwargs["context"] = {"project": project["id"], "label": project.get("name") or project["id"],
                              "corp": corp, "agent": agent}
     result = handler(call, group, env, inputs, token, **kwargs)
-    if spec["writes"] and phase == "start":
+    if spec["writes"] and phase == "start" and result.get("status") != "invalid_verification":
         snapshot = result.get("preview_token")
         if not isinstance(snapshot, str) or not snapshot:
             raise ValueError("missing preview snapshot")

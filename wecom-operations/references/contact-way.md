@@ -4,11 +4,11 @@
 
 创建前必须取得用户对本次环境的明确选择。环境不清楚时先问，已说明时直接沿用。按指定环境唯一解析接待部门或员工。用户说“scene 值 abc”时，把 `abc` 原样用作渠道 `state`。未提供渠道时留空。
 
-新建时，用户未明确指定好友验证方式就省略 `skipVerify`，由脚本默认免验证。用户本次明确要求“需要验证”时传 `false`，明确要求“免验证”时传 `true`。单独新建时只采用本次请求的设置。用户明确要求复制某个旧码的设置时，可沿用该码的验证方式。
+新建时，用户未明确指定好友验证方式就省略 `verification`，由脚本默认免验证。用户本次明确要求“需要验证”时传 `verification: "required"`，明确要求“免验证”时传 `verification: "skip"`。用户明确要求复制某个旧码的设置时，可沿用该码的验证方式。收到 `invalid_verification` 后按本次请求修正参数并重试。
 
 | 操作 | 输入 |
 | --- | --- |
-| `contact-way.create` | `environment`（test/prod）、`requestId`（本次原始微信请求的稳定消息编号，重试沿用）、`departments`（整数部门 ID 列表）或 `users`（员工 ID 列表），可选 `state`、`skipVerify`（默认 true） |
+| `contact-way.create` | `environment`（test/prod）、`requestId`（本次原始微信请求的稳定消息编号，重试沿用）、`departments`（整数部门 ID 列表）或 `users`（员工 ID 列表），可选 `state`、`verification`（默认 `skip`） |
 | `contact-way.find` | `environment`，可按 `state`、`since`、`through`（北京时间日期）、`audience`（创建时的部门或员工名）过滤本群台账 |
 | `contact-way.resend` | `environment`、本群台账中的 `configId` |
 
