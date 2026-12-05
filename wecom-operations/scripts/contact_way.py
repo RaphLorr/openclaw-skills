@@ -73,12 +73,20 @@ def inventory(call, since, through):
     return {"rows": rows, "detail_errors": errors, "listed_count": len(ids), "complete": not errors}
 
 
+def temporary_mode(config):
+    # WeCom allows temporary sessions only for single-member contact ways.
+    # The detail API can omit this flag on an ordinary multi-member QR.
+    if "is_temp" not in config and config.get("type") == 2:
+        return False
+    return config.get("is_temp")
+
+
 def replace(args, call):
     c = get(call, args.config_id)
     users = list(dict.fromkeys(args.user))
     if any(not uid or any(ch.isspace() for ch in uid) for uid in users):
         raise ValueError("use nonempty employee userids, one per --user")
-    if c.get("scene") != 2 or c.get("type") not in (1, 2) or c.get("is_temp") is not False or c.get("party") != []:
+    if c.get("scene") != 2 or c.get("type") not in (1, 2) or temporary_mode(c) is not False or c.get("party") != []:
         raise ValueError("only ordinary QR configurations without department assignments are supported")
     if c["type"] == 1 and len(users) != 1:
         raise ValueError("single-user configuration requires exactly one employee")
@@ -98,8 +106,10 @@ def replace(args, call):
         after = get(call, args.config_id)
     except (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired) as e:
         return {**result, "status": "write_or_readback_unconfirmed", "error": str(e)}
-    fields = ("state", "skip_verify", "type", "scene", "remark", "party", "is_temp", "qr_code")
+    fields = ("state", "skip_verify", "type", "scene", "remark", "party", "qr_code")
     changed = [key for key in fields if after.get(key) != c.get(key)]
+    if temporary_mode(after) is not False:
+        changed.append("is_temp")
     after_users = after.get("user")
     ok = isinstance(after_users, list) and set(after_users) == set(users) and not changed
     return {**result, "status": "verified" if ok else "verification_mismatch",

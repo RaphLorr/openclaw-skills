@@ -52,6 +52,23 @@ class ProductionOperations(unittest.TestCase):
         self.assertEqual(self.config["user"], ["B"])
         self.assertEqual(len(self.writes), 1)
 
+    def test_multi_member_preview_accepts_omitted_temporary_flag(self):
+        self.config.pop("is_temp")
+        request = {"operation": "contact-way.replace", "inputs": {"configId": "qr", "users": ["B"]}}
+        preview = self.dispatch("1@chatroom", "start", request)
+        self.assertEqual(self.writes, [])
+        result = self.dispatch("1@chatroom", "confirm", dict(request, token=preview["preview_token"]))
+        self.assertEqual(result["status"], "verified")
+        for value in (True, None):
+            self.config["is_temp"] = value
+            with self.assertRaises(ValueError):
+                self.dispatch("1@chatroom", "start", request)
+        self.config.pop("is_temp")
+        self.config["type"] = 1
+        with self.assertRaises(ValueError):
+            self.dispatch("1@chatroom", "start", request)
+        self.assertEqual(len(self.writes), 1)
+
     def test_add_only_a_skill_handler_and_catalog_entry(self):
         endpoint = "/cgi-bin/example/change"
         catalog_path = self.root / "operations.json"
