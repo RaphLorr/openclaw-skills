@@ -9,7 +9,6 @@ from pathlib import Path
 import re
 import runpy
 import sqlite3
-import subprocess
 import tempfile
 import urllib.parse
 import urllib.request
@@ -77,11 +76,6 @@ def download(url):
     raise ValueError("未取得有效的二维码原图")
 
 
-def send_zip(group, archive):
-    subprocess.run(["openclaw", "message", "send", "--channel", "openclaw-weixin", "--account", "default",
-                    "--target", group, "--media", str(archive)], capture_output=True, check=True, timeout=45)
-
-
 def deliver(call, group, env, context, row, expected=None):
     cid = row["config"]
     details = call("POST", BASE+"get_contact_way", body={"config_id": cid})["contact_way"]
@@ -109,13 +103,12 @@ def deliver(call, group, env, context, row, expected=None):
             f"配置编号（config_id）：{cid}\n二维码原图：{filename}\n")
     out = home() / "media/outbound"
     out.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with tempfile.TemporaryDirectory(dir=out) as temp:
-        archive = Path(temp) / (title + ".zip")
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as package:
-            package.writestr(filename, image)
-            package.writestr("二维码信息.txt", text.encode("utf-8"))
-        send_zip(group, archive)
-    return {"configId": cid, "message": f"{label}环境二维码已按 ZIP 文件发送。"}
+    directory = Path(tempfile.mkdtemp(prefix="wecom-contact-", dir=out))
+    archive = directory / (title + ".zip")
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as package:
+        package.writestr(filename, image)
+        package.writestr("二维码信息.txt", text.encode("utf-8"))
+    return {"configId": cid, "attachmentPath": str(archive), "message": f"{label}环境二维码 ZIP 已生成。"}
 
 
 def create(call, group, env, inputs, token, *, context):

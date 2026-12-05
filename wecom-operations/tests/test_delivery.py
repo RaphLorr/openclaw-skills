@@ -20,10 +20,8 @@ class DeliveryTest(unittest.TestCase):
         self.inputs = {"environment":"prod","requestId":"123","departments":[2],"state":"abc"}
         self.ctx = {"corp":"corp","agent":"app","project":"project","label":"DigiBridge"}
         self.count = 0
-        self.sent = []
         self.image = b"original image bytes"
         self.enterContext(patch.object(d,"download", return_value=(self.image,"png")))
-        self.enterContext(patch.object(d,"send_zip", side_effect=self.send))
 
     def call(self, method, path, **opts):
         if path.endswith("/department/get"):
@@ -36,7 +34,7 @@ class DeliveryTest(unittest.TestCase):
             return {"contact_way":self.config}
         self.fail(path)
 
-    def send(self, group, file):
+    def check_archive(self, group, file):
         with zipfile.ZipFile(file) as zip_file:
             self.assertEqual(set(zip_file.namelist()), {"联系我_DigiBridge_生产_abc.png","二维码信息.txt"})
             self.assertEqual(zip_file.read("联系我_DigiBridge_生产_abc.png"), self.image)
@@ -45,7 +43,6 @@ class DeliveryTest(unittest.TestCase):
             self.assertIn("接待部门：DigiBridge", text)
             self.assertNotIn(group, text)
             self.assertNotIn("补发", text)
-            self.sent.append(group)
 
     def test_preview_create_find_resend(self):
         def create(token=None):
@@ -54,7 +51,7 @@ class DeliveryTest(unittest.TestCase):
         self.assertEqual(self.count, 0)
         with self.assertRaises(ValueError):
             create("wrong")
-        with patch.object(d,"send_zip",side_effect=TimeoutError):
+        with patch.object(d,"download",side_effect=TimeoutError):
             self.assertIn("尚未确认", create(pending["preview_token"])["message"])
         self.assertEqual(create(pending["preview_token"])["configId"],"cfg")
         self.assertEqual(self.count, 1)
@@ -66,8 +63,8 @@ class DeliveryTest(unittest.TestCase):
         args = dict(environment="prod", configId="cfg")
         with self.assertRaises(ValueError):
             d.resend(self.call,"2@chatroom","prod",args,None,context=self.ctx)
-        d.resend(self.call,"1@chatroom","prod",args,None,context=self.ctx)
-        self.assertEqual(self.sent, ["1@chatroom"])
+        result = d.resend(self.call,"1@chatroom","prod",args,None,context=self.ctx)
+        self.check_archive("1@chatroom", result["attachmentPath"])
         self.assertEqual(self.count, 1)
 
     def test_explicit_environment_required(self):
@@ -78,8 +75,7 @@ class DeliveryTest(unittest.TestCase):
 
     def test_explicit_test_request_can_create_without_confirmation(self):
         inputs = dict(self.inputs, environment="test")
-        with patch.object(d, "send_zip") as send:
-            result = d.create(self.call,"1@chatroom","test",inputs,None,context=self.ctx)
+        result = d.create(self.call,"1@chatroom","test",inputs,None,context=self.ctx)
         self.assertEqual(result["configId"],"cfg")
         self.assertEqual(self.count,1)
-        send.assert_called_once()
+        self.assertTrue(Path(result["attachmentPath"]).is_file())
