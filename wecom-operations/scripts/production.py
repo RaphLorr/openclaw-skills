@@ -27,6 +27,8 @@ def _dispatch(group, phase, request, environment):
         raise ValueError("read operation cannot be confirmed")
     api = runpy.run_path(str(root.parent / "wecom-api/scripts/wecom.py"))
     project, resolution = api["find_project"](api["read_json"](api["CONTEXT_MAP"], "项目上下文"), chat_id=group)
+    if "projects" in spec and project["id"] not in spec["projects"]:
+        raise ValueError("当前项目未启用此运营场景")
     env, corp, agent, _, egress = api["resolve_env"](project, environment)
     prod = project["wecom"]["environments"].get("prod") or {}
     if env == "test" and (corp, agent) == (str(prod.get("corpid", "")).strip(), str(prod.get("agentid", "")).strip()):

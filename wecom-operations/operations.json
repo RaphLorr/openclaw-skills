@@ -1,4 +1,21 @@
 {
+  "customer-groups.export": {
+    "projects": ["chanel-fsn-wecom-clienteling"],
+    "script": "export_groups.py",
+    "handler": "production_export",
+    "context": true,
+    "reads": ["POST /cgi-bin/externalcontact/groupchat/list", "POST /cgi-bin/externalcontact/groupchat/get"],
+    "shared_reads": ["GET /cgi-bin/externalcontact/get"],
+    "writes": []
+  },
+  "customer-groups.status": {
+    "projects": ["chanel-fsn-wecom-clienteling"],
+    "script": "export_groups.py",
+    "handler": "production_status",
+    "context": true,
+    "reads": [],
+    "writes": []
+  },
   "contact-way.list": {
     "script": "contact_way.py",
     "handler": "production_list",
